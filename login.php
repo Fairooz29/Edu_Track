@@ -1,6 +1,6 @@
 <?php
 session_start();
-include("includes/db.php");
+require_once "config/db.php";
 
 $message = "";
 
@@ -26,10 +26,11 @@ if (isset($_POST['login'])) {
 
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['full_name'] = $user['full_name'];
+            $_SESSION['user_name'] = $user['full_name'];
             $_SESSION['email'] = $user['email'];
 
             // Redirect to Dashboard
-            header("Location: dashboard.php");
+            header("Location: dashboard/dashboard.php");
             exit();
 
         } else {
