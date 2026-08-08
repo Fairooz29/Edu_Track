@@ -13,33 +13,28 @@ include("includes/navbar.php");
 $user_id = $_SESSION['user_id'];
 $today = date("Y-m-d");
 
-// Search & Filter
-$search = isset($_GET['search']) ? mysqli_real_escape_string($conn, $_GET['search']) : "";
-$subject_filter = isset($_GET['subject']) ? mysqli_real_escape_string($conn, $_GET['subject']) : "";
+$search = "";
 
-// Load Subjects for Dropdown
-$subject_query = mysqli_query($conn,
-"SELECT DISTINCT subject
-FROM assignments
-WHERE user_id='$user_id'
-ORDER BY subject ASC");
+if(isset($_GET['search']) && !empty($_GET['search'])){
 
-// Main Query
-$sql = "SELECT *
-FROM assignments
-WHERE user_id='$user_id'";
+    $search = mysqli_real_escape_string($conn,$_GET['search']);
 
-if($search != "")
-{
-    $sql .= " AND (title LIKE '%$search%' OR subject LIKE '%$search%')";
+    $sql = "SELECT *
+            FROM assignments
+            WHERE user_id='$user_id'
+            AND (
+                title LIKE '%$search%'
+                OR subject LIKE '%$search%'
+            )
+            ORDER BY due_date ASC";
+
+}else{
+
+    $sql = "SELECT *
+            FROM assignments
+            WHERE user_id='$user_id'
+            ORDER BY due_date ASC";
 }
-
-if($subject_filter != "")
-{
-    $sql .= " AND subject='$subject_filter'";
-}
-
-$sql .= " ORDER BY due_date ASC";
 
 $result = mysqli_query($conn,$sql);
 ?>
@@ -50,85 +45,42 @@ $result = mysqli_query($conn,$sql);
 
 <div class="row mb-4">
 
-<div class="col-md-4">
+<div class="col-md-8">
 
 <form method="GET">
+
+<div class="input-group">
 
 <input
 type="text"
 name="search"
 class="form-control"
-placeholder="Search Assignment..."
+placeholder="Search by title or subject..."
 value="<?php echo htmlspecialchars($search); ?>">
 
-</div>
-
-<div class="col-md-3">
-
-<select
-name="subject"
-class="form-select">
-
-<option value="">
-All Subjects
-</option>
-
-<?php
-
-while($subject=mysqli_fetch_assoc($subject_query))
-{
-
-$selected="";
-
-if($subject_filter==$subject['subject'])
-{
-$selected="selected";
-}
-
-?>
-
-<option
-value="<?php echo $subject['subject']; ?>"
-<?php echo $selected; ?>>
-
-<?php echo $subject['subject']; ?>
-
-</option>
-
-<?php } ?>
-
-</select>
-
-</div>
-
-<div class="col-md-2">
-
-<button
-class="btn btn-primary w-100">
-
+<button class="btn btn-primary" type="submit">
 🔍 Search
-
 </button>
 
 </div>
 
 </form>
 
-<div class="col-md-3 text-end">
+</div>
 
-<a
-href="add_assignment.php"
-class="btn btn-success">
+<div class="col-md-4 text-end">
 
+<a href="add_assignment.php" class="btn btn-success">
 ➕ Add Assignment
-
 </a>
 
 </div>
 
 </div>
 
-<table class="table table-bordered table-hover shadow">
+<div class="table-responsive">
+
+<table class="table table-bordered table-hover shadow align-middle">
 
 <thead class="table-dark">
 
@@ -137,10 +89,12 @@ class="btn btn-success">
 <th>ID</th>
 <th>Title</th>
 <th>Subject</th>
+<th>Description</th>
 <th>Priority</th>
 <th>Due Date</th>
 <th>Status</th>
-<th width="200">Actions</th>
+<th>Attachment</th>
+<th width="240">Actions</th>
 
 </tr>
 
@@ -150,11 +104,9 @@ class="btn btn-success">
 
 <?php
 
-if(mysqli_num_rows($result)>0)
-{
+if(mysqli_num_rows($result)>0){
 
-while($row=mysqli_fetch_assoc($result))
-{
+while($row=mysqli_fetch_assoc($result)){
 
 ?>
 
@@ -162,25 +114,30 @@ while($row=mysqli_fetch_assoc($result))
 
 <td><?php echo $row['id']; ?></td>
 
-<td><?php echo $row['title']; ?></td>
+<td><?php echo htmlspecialchars($row['title']); ?></td>
 
-<td><?php echo $row['subject']; ?></td>
+<td><?php echo htmlspecialchars($row['subject']); ?></td>
 
 <td>
 
 <?php
 
-if($row['priority']=="High")
-{
-echo "<span class='badge bg-danger'>🔴 High</span>";
-}
-elseif($row['priority']=="Medium")
-{
-echo "<span class='badge bg-warning text-dark'>🟡 Medium</span>";
-}
-else
-{
-echo "<span class='badge bg-success'>🟢 Low</span>";
+if(!empty($row['description'])){
+
+    if(strlen($row['description'])>50){
+
+        echo htmlspecialchars(substr($row['description'],0,50))."...";
+
+    }else{
+
+        echo htmlspecialchars($row['description']);
+
+    }
+
+}else{
+
+    echo "-";
+
 }
 
 ?>
@@ -189,7 +146,47 @@ echo "<span class='badge bg-success'>🟢 Low</span>";
 
 <td>
 
-<?php echo $row['due_date']; ?>
+<?php
+
+if($row['priority']=="High"){
+
+    echo "<span class='badge bg-danger'>🔴 High</span>";
+
+}elseif($row['priority']=="Medium"){
+
+    echo "<span class='badge bg-warning text-dark'>🟡 Medium</span>";
+
+}else{
+
+    echo "<span class='badge bg-success'>🟢 Low</span>";
+
+}
+
+?>
+
+</td>
+
+<td><?php echo $row['due_date']; ?></td>
+
+<td>
+
+<?php
+
+if($row['status']=="Completed"){
+
+    echo "<span class='badge bg-success'>Completed</span>";
+
+}elseif($row['status']=="Pending" && $row['due_date']<$today){
+
+    echo "<span class='badge bg-danger'>Overdue</span>";
+
+}else{
+
+    echo "<span class='badge bg-warning text-dark'>Pending</span>";
+
+}
+
+?>
 
 </td>
 
@@ -197,17 +194,35 @@ echo "<span class='badge bg-success'>🟢 Low</span>";
 
 <?php
 
-if($row['status']=="Completed")
-{
-echo "<span class='badge bg-success'>Completed</span>";
-}
-elseif($row['due_date']<$today)
-{
-echo "<span class='badge bg-danger'>Overdue</span>";
-}
-else
-{
-echo "<span class='badge bg-warning text-dark'>Pending</span>";
+if(!empty($row['attachment'])){
+
+    $file = "uploads/".$row['attachment'];
+
+    if(file_exists($file)){
+
+?>
+
+<a
+href="<?php echo $file; ?>"
+target="_blank"
+class="btn btn-info btn-sm">
+
+📎 Open
+
+</a>
+
+<?php
+
+    }else{
+
+        echo "<span class='text-danger'>File Missing</span>";
+
+    }
+
+}else{
+
+    echo "<span class='text-muted'>No File</span>";
+
 }
 
 ?>
@@ -217,17 +232,25 @@ echo "<span class='badge bg-warning text-dark'>Pending</span>";
 <td>
 
 <a
+href="view_assignment.php?id=<?php echo $row['id']; ?>"
+class="btn btn-primary btn-sm">
+
+👁 View
+
+</a>
+
+<a
 href="edit_assignment.php?id=<?php echo $row['id']; ?>"
 class="btn btn-warning btn-sm">
 
-✏️ Edit
+✏ Edit
 
 </a>
 
 <a
 href="delete_assignment.php?id=<?php echo $row['id']; ?>"
 class="btn btn-danger btn-sm"
-onclick="return confirm('Delete this assignment?')">
+onclick="return confirm('Delete this assignment?');">
 
 🗑 Delete
 
@@ -241,15 +264,13 @@ onclick="return confirm('Delete this assignment?')">
 
 }
 
-}
-else
-{
+}else{
 
 ?>
 
 <tr>
 
-<td colspan="7" class="text-center">
+<td colspan="9" class="text-center">
 
 No assignments found.
 
@@ -262,6 +283,8 @@ No assignments found.
 </tbody>
 
 </table>
+
+</div>
 
 </div>
 

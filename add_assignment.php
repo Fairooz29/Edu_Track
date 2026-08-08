@@ -10,32 +10,114 @@ include("includes/db.php");
 
 $message = "";
 
-if (isset($_POST['add_assignment'])) {
+if(isset($_POST['add_assignment'])){
 
     $title = mysqli_real_escape_string($conn, $_POST['title']);
     $subject = mysqli_real_escape_string($conn, $_POST['subject']);
+    $description = mysqli_real_escape_string($conn, $_POST['description']);
     $due_date = $_POST['due_date'];
     $priority = $_POST['priority'];
     $status = $_POST['status'];
 
     $user_id = $_SESSION['user_id'];
 
-    $sql = "INSERT INTO assignments
-            (user_id, title, subject, due_date, priority, status)
-            VALUES
-            ('$user_id', '$title', '$subject', '$due_date', '$priority', '$status')";
+    // ==========================
+    // File Upload
+    // ==========================
 
-    if (mysqli_query($conn, $sql)) {
+    $attachment = "";
 
-        header("Location: view_assignments.php");
-        exit();
+    if(isset($_FILES['attachment']) && $_FILES['attachment']['error'] == 0){
 
-    } else {
+        $allowed = array(
+            "pdf",
+            "doc",
+            "docx",
+            "jpg",
+            "jpeg",
+            "png"
+        );
 
-        $message = "<div class='alert alert-danger'>
-                        ".mysqli_error($conn)."
-                    </div>";
+        $filename = $_FILES['attachment']['name'];
+        $tmp = $_FILES['attachment']['tmp_name'];
+
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+        if(in_array($ext,$allowed)){
+
+            // uploads folder create if not exists
+            if(!is_dir("uploads")){
+                mkdir("uploads",0777,true);
+            }
+
+            // Safe filename
+            $newName = time()."_".preg_replace("/[^a-zA-Z0-9._-]/","_",$filename);
+
+            $destination = "uploads/".$newName;
+
+            if(move_uploaded_file($tmp,$destination)){
+
+                $attachment = $newName;
+
+            }else{
+
+                $message = "<div class='alert alert-danger'>
+                Failed to upload file.
+                </div>";
+
+            }
+
+        }else{
+
+            $message = "<div class='alert alert-danger'>
+            Invalid file type.<br>
+            Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG.
+            </div>";
+
+        }
+
     }
+
+    if($message==""){
+
+        $sql = "INSERT INTO assignments
+        (
+            user_id,
+            title,
+            subject,
+            description,
+            due_date,
+            priority,
+            status,
+            attachment
+        )
+        VALUES
+        (
+            '$user_id',
+            '$title',
+            '$subject',
+            '$description',
+            '$due_date',
+            '$priority',
+            '$status',
+            '$attachment'
+        )";
+
+        if(mysqli_query($conn,$sql)){
+
+            header("Location: view_assignments.php");
+            exit();
+
+        }else{
+
+            $message = "<div class='alert alert-danger'>"
+            .mysqli_error($conn).
+            "</div>";
+
+        }
+
+    }
+
 }
 
 include("includes/header.php");
@@ -44,140 +126,163 @@ include("includes/navbar.php");
 
 <div class="container mt-5">
 
-    <div class="row justify-content-center">
+<div class="row justify-content-center">
 
-        <div class="col-md-7">
+<div class="col-md-8">
 
-            <div class="card shadow">
+<div class="card shadow">
 
-                <div class="card-header bg-primary text-white">
+<div class="card-header bg-primary text-white">
 
-                    <h3>Add Assignment</h3>
+<h3>➕ Add Assignment</h3>
 
-                </div>
+</div>
 
-                <div class="card-body">
+<div class="card-body">
 
-                    <?php echo $message; ?>
+<?php echo $message; ?>
 
-                    <form method="POST">
+<form method="POST" enctype="multipart/form-data">
 
-                        <div class="mb-3">
+<div class="mb-3">
 
-                            <label class="form-label">
-                                Assignment Title
-                            </label>
+<label class="form-label">
+Assignment Title
+</label>
 
-                            <input
-                                type="text"
-                                name="title"
-                                class="form-control"
-                                required>
+<input
+type="text"
+name="title"
+class="form-control"
+required>
 
-                        </div>
+</div>
 
-                        <div class="mb-3">
+<div class="mb-3">
 
-                            <label class="form-label">
-                                Subject
-                            </label>
+<label class="form-label">
+Subject
+</label>
 
-                            <input
-                                type="text"
-                                name="subject"
-                                class="form-control"
-                                required>
+<input
+type="text"
+name="subject"
+class="form-control"
+required>
 
-                        </div>
+</div>
 
-                        <div class="mb-3">
+<div class="mb-3">
 
-                            <label class="form-label">
-                                Due Date
-                            </label>
+<label class="form-label">
+Description
+</label>
 
-                            <input
-                                type="date"
-                                name="due_date"
-                                class="form-control"
-                                required>
+<textarea
+name="description"
+class="form-control"
+rows="5"
+placeholder="Write assignment details..."
+required></textarea>
 
-                        </div>
+</div>
 
-                        <div class="mb-3">
+<div class="mb-3">
 
-                            <label class="form-label">
-                                Priority
-                            </label>
+<label class="form-label">
+Due Date
+</label>
 
-                            <select
-                                name="priority"
-                                class="form-select"
-                                required>
+<input
+type="date"
+name="due_date"
+class="form-control"
+required>
 
-                                <option value="High">
-                                    🔴 High
-                                </option>
+</div>
 
-                                <option value="Medium" selected>
-                                    🟡 Medium
-                                </option>
+<div class="mb-3">
 
-                                <option value="Low">
-                                    🟢 Low
-                                </option>
+<label class="form-label">
+Priority
+</label>
 
-                            </select>
+<select
+name="priority"
+class="form-select">
 
-                        </div>
+<option value="High">🔴 High</option>
 
-                        <div class="mb-3">
+<option value="Medium" selected>🟡 Medium</option>
 
-                            <label class="form-label">
-                                Status
-                            </label>
+<option value="Low">🟢 Low</option>
 
-                            <select
-                                name="status"
-                                class="form-select">
+</select>
 
-                                <option value="Pending">
-                                    Pending
-                                </option>
+</div>
 
-                                <option value="Completed">
-                                    Completed
-                                </option>
+<div class="mb-3">
 
-                            </select>
+<label class="form-label">
+Status
+</label>
 
-                        </div>
+<select
+name="status"
+class="form-select">
 
-                        <button
-                            type="submit"
-                            name="add_assignment"
-                            class="btn btn-primary">
+<option value="Pending">Pending</option>
 
-                            Save Assignment
+<option value="Completed">Completed</option>
 
-                        </button>
+</select>
 
-                        <a href="view_assignments.php"
-                           class="btn btn-secondary">
+</div>
 
-                            Cancel
+<div class="mb-3">
 
-                        </a>
+<label class="form-label">
+Attachment (Optional)
+</label>
 
-                    </form>
+<input
+type="file"
+name="attachment"
+class="form-control"
+accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
 
-                </div>
+<small class="text-muted">
+Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG
+</small>
 
-            </div>
+</div>
 
-        </div>
+<button
+type="submit"
+name="add_assignment"
+class="btn btn-primary">
 
-    </div>
+💾 Save Assignment
+
+</button>
+
+<a
+href="view_assignments.php"
+class="btn btn-secondary">
+
+Cancel
+
+</a>
+
+</form>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
 
 </div>
 
