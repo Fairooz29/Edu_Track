@@ -68,6 +68,23 @@ while ($row = mysqli_fetch_assoc($activityResult)) {
 
 // Format today's date for header
 $todayFormatted = date('l, F j');
+
+// ---- Start Suggestion Logic ----
+// Rank all active (non-completed) assignments by urgency (priority + deadline
+// proximity) and surface the single most urgent one as a "start this first" tip.
+$activeResult = mysqli_query($conn, "
+    SELECT * FROM assignments
+    WHERE user_id = $userId AND status != 'Completed'
+");
+$suggestedAssignment = null;
+$topScore = -1;
+while ($row = mysqli_fetch_assoc($activeResult)) {
+    $score = urgencyScore($row['priority'], $row['deadline'], $row['status']);
+    if ($score > $topScore) {
+        $topScore = $score;
+        $suggestedAssignment = $row;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -101,6 +118,32 @@ $todayFormatted = date('l, F j');
                 </div>
                 <span class="welcome-date"><?php echo $todayFormatted; ?></span>
             </div>
+
+            <!-- ===== Start This First Suggestion ===== -->
+            <?php if ($suggestedAssignment): ?>
+            <?php
+                $sugOverdue = isOverdue($suggestedAssignment['deadline'], $suggestedAssignment['status']);
+            ?>
+            <div class="dashboard-card suggestion-card mb-4">
+                <div class="suggestion-icon <?php echo $sugOverdue ? 'overdue' : ''; ?>">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                </div>
+                <div class="suggestion-body">
+                    <div class="suggestion-label">Start This First</div>
+                    <h6 class="suggestion-title"><?php echo htmlspecialchars($suggestedAssignment['title']); ?></h6>
+                    <p class="suggestion-desc">
+                        <?php echo htmlspecialchars($suggestedAssignment['subject']); ?> &bull;
+                        <span class="badge-priority-inline <?php echo strtolower($suggestedAssignment['priority']); ?>">
+                            <?php echo strtoupper($suggestedAssignment['priority']); ?>
+                        </span> priority &bull;
+                        <?php echo deadlineLabel($suggestedAssignment['deadline'], $suggestedAssignment['status']); ?>
+                    </p>
+                </div>
+                <a href="../assignment/edit.php?id=<?php echo $suggestedAssignment['id']; ?>" class="btn btn-primary-custom text-white suggestion-btn">
+                    Work on it
+                </a>
+            </div>
+            <?php endif; ?>
 
             <!-- ===== Stat Cards Row ===== -->
             <div class="row g-3 mb-4">

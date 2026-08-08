@@ -21,16 +21,52 @@ if (isset($_GET['msg'])) {
     if ($_GET['msg'] === 'error')     $errorMessage   = 'Something went wrong. Please try again.';
 }
 
-// Fetch all assignments for the logged-in user
-$sql = "SELECT * FROM assignments WHERE user_id = $userId ORDER BY deadline ASC";
-$result      = mysqli_query($conn, $sql);
-$assignments = [];
+// ---- Search & Filter ----
+// Read filter values from the URL (GET), so results are shareable/bookmarkable
+$search   = isset($_GET['search'])   ? trim($_GET['search'])   : '';
+$status   = isset($_GET['status'])   ? trim($_GET['status'])   : '';
+$priority = isset($_GET['priority']) ? trim($_GET['priority']) : '';
 
-if ($result) {
+// Build query dynamically based on which filters are active
+$sql    = "SELECT * FROM assignments WHERE user_id = ?";
+$types  = 'i';
+$params = [$userId];
+
+if ($search !== '') {
+    $sql     .= " AND (title LIKE ? OR subject LIKE ?)";
+    $types   .= 'ss';
+    $likeTerm = '%' . $search . '%';
+    $params[] = $likeTerm;
+    $params[] = $likeTerm;
+}
+
+if ($status !== '') {
+    $sql     .= " AND status = ?";
+    $types   .= 's';
+    $params[] = $status;
+}
+
+if ($priority !== '') {
+    $sql     .= " AND priority = ?";
+    $types   .= 's';
+    $params[] = $priority;
+}
+
+$sql .= " ORDER BY deadline ASC";
+
+// Prepared statement (protects against SQL injection)
+$assignments = [];
+if ($stmt = mysqli_prepare($conn, $sql)) {
+    mysqli_stmt_bind_param($stmt, $types, ...$params);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
     while ($row = mysqli_fetch_assoc($result)) {
         $assignments[] = $row;
     }
+    mysqli_stmt_close($stmt);
 }
+
+$hasActiveFilters = ($search !== '' || $status !== '' || $priority !== '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -83,6 +119,60 @@ if ($result) {
             </div>
             <?php endif; ?>
 
+            <!-- Search & Filter Bar -->
+            <div class="table-card mb-3">
+                <form method="GET" action="list.php" class="row g-2 align-items-end p-3">
+
+                    <div class="col-md-5">
+                        <label class="form-label small text-muted mb-1">Search</label>
+                        <input type="text"
+                               name="search"
+                               class="form-control"
+                               placeholder="Search by title or subject..."
+                               value="<?php echo htmlspecialchars($search); ?>">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="">All Statuses</option>
+                            <?php foreach (['Not Started', 'In Progress', 'Completed'] as $s): ?>
+                            <option value="<?php echo $s; ?>" <?php echo ($status === $s) ? 'selected' : ''; ?>>
+                                <?php echo $s; ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted mb-1">Priority</label>
+                        <select name="priority" class="form-select">
+                            <option value="">All Priorities</option>
+                            <?php foreach (['High', 'Medium', 'Low'] as $p): ?>
+                            <option value="<?php echo $p; ?>" <?php echo ($priority === $p) ? 'selected' : ''; ?>>
+                                <?php echo $p; ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-1 d-flex gap-1">
+                        <button type="submit" class="btn btn-primary-custom text-white" title="Apply filters">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
+
+                    <?php if ($hasActiveFilters): ?>
+                    <div class="col-12">
+                        <a href="list.php" class="small text-muted">
+                            <i class="bi bi-x-circle"></i> Clear filters
+                        </a>
+                    </div>
+                    <?php endif; ?>
+
+                </form>
+            </div>
+
             <!-- Assignments Table -->
             <div class="table-card">
                 <div class="table-responsive">
@@ -98,7 +188,13 @@ if ($result) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if (empty($assignments)): ?>
+                            <?php if (empty($assignments) && $hasActiveFilters): ?>
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    No assignments match your search/filters. <a href="list.php">Clear filters</a>.
+                                </td>
+                            </tr>
+                            <?php elseif (empty($assignments)): ?>
                             <tr>
                                 <td colspan="6" class="text-center text-muted py-4">
                                     No assignments found. <a href="add.php">Add your first assignment</a>.

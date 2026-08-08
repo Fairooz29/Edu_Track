@@ -134,3 +134,35 @@ function cleanInput($conn, $value)
 {
     return mysqli_real_escape_string($conn, trim($value));
 }
+
+/**
+ * Compute an urgency score for an assignment, combining priority and
+ * how close (or overdue) the deadline is. Higher score = more urgent.
+ *
+ * Overdue items always outrank non-overdue items. Among overdue items,
+ * higher priority and longer overdue time push the score up. Among
+ * upcoming items, higher priority and a closer deadline push it up.
+ */
+function urgencyScore($priority, $deadline, $status)
+{
+    if ($status === 'Completed') {
+        return -1; // never suggest a completed assignment
+    }
+
+    $priorityWeight = ['High' => 3, 'Medium' => 2, 'Low' => 1];
+    $weight = $priorityWeight[$priority] ?? 1;
+
+    $today    = strtotime('today');
+    $due      = strtotime($deadline);
+    $diffDays = (int) round(($due - $today) / 86400);
+
+    if ($diffDays < 0) {
+        // Overdue: base score of 1000 keeps these above all upcoming items
+        $overdueDays = abs($diffDays);
+        return 1000 + ($weight * 50) + min($overdueDays, 100);
+    }
+
+    // Upcoming: closer deadlines and higher priority score higher.
+    // +1 avoids division by zero for items due today.
+    return ($weight * 100) / ($diffDays + 1);
+}

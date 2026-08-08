@@ -41,7 +41,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
            class="nav-link <?php echo ($currentPage === 'calendar.php') ? 'active' : ''; ?>">
             <i class="bi bi-calendar3"></i> Calendar
         </a>
-        <a href="#" class="nav-link <?php echo ($currentPage === 'profile.php') ? 'active' : ''; ?>">
+        <a href="../profile/profile.php" class="nav-link <?php echo ($currentPage === 'profile.php') ? 'active' : ''; ?>">
             <i class="bi bi-person"></i> Profile
         </a>
     </nav>
